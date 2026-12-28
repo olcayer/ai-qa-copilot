@@ -1,0 +1,5 @@
+{
+  "compilerOptions": {
+    "paths": { "@playwright/test": ["../../apps/web/node_modules/@playwright/test"] }
+  }
+}

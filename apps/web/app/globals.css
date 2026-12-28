@@ -1,0 +1,10 @@
+@import "tailwindcss";
+
+body { @apply bg-slate-50 text-slate-900 antialiased; font-family: Arial, sans-serif; }
+.wrap { @apply mx-auto w-[92%] max-w-6xl; }
+.panel { @apply rounded-2xl border border-slate-200 bg-white shadow-sm; }
+label { @apply min-w-0 text-sm font-semibold; }
+select, input { @apply mt-2 block h-11 w-full rounded-lg border border-slate-300 bg-white px-3 font-normal; }
+small { @apply font-mono text-xs font-semibold text-teal-800; }
+button { cursor: pointer; }
+:focus-visible { outline: 3px solid #0284c7; outline-offset: -3px; }

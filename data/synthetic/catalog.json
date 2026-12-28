@@ -1,0 +1,515 @@
+{
+  "requirements": [
+    {
+      "id": "REQ-001",
+      "area": "Login",
+      "title": "Account lockout",
+      "description": "Lock a demo account after five failed login attempts"
+    },
+    {
+      "id": "REQ-002",
+      "area": "Login",
+      "title": "Sign-in and logout",
+      "description": "Support secure sign-in and logout sessions"
+    },
+    {
+      "id": "REQ-003",
+      "area": "User management",
+      "title": "User lifecycle",
+      "description": "Create edit deactivate and restore user profiles"
+    },
+    {
+      "id": "REQ-004",
+      "area": "User management",
+      "title": "Team invitations",
+      "description": "Manage pending team invitations"
+    },
+    {
+      "id": "REQ-005",
+      "area": "Permissions",
+      "title": "Role permissions",
+      "description": "Restrict workspace actions by role"
+    },
+    {
+      "id": "REQ-006",
+      "area": "Permissions",
+      "title": "Workspace isolation",
+      "description": "Isolate workspace records between teams"
+    },
+    {
+      "id": "REQ-007",
+      "area": "Validation",
+      "title": "Email validation",
+      "description": "Validate email address format"
+    },
+    {
+      "id": "REQ-008",
+      "area": "Validation",
+      "title": "Password validation",
+      "description": "Enforce password length and confirmation"
+    },
+    {
+      "id": "REQ-009",
+      "area": "Reporting",
+      "title": "Export reports",
+      "description": "Download monthly reports as CSV"
+    }
+  ],
+  "cases": [
+    {
+      "id": "TC-001",
+      "revision": 1,
+      "area": "Login",
+      "title": "Lock account on fifth failure",
+      "tags": [
+        "lockout",
+        "failed",
+        "attempts"
+      ],
+      "steps": [
+        "Enter an incorrect password four times",
+        "Submit a fifth incorrect password"
+      ],
+      "expected": "The account locks and sign-in is denied"
+    },
+    {
+      "id": "TC-002",
+      "revision": 1,
+      "area": "Login",
+      "title": "Allow login after four failures",
+      "tags": [
+        "lockout",
+        "failed",
+        "attempts"
+      ],
+      "steps": [
+        "Submit four incorrect passwords",
+        "Sign in with the correct password"
+      ],
+      "expected": "The dashboard opens"
+    },
+    {
+      "id": "TC-003",
+      "revision": 1,
+      "area": "Login",
+      "title": "Reject correct password during lockout",
+      "tags": [
+        "lockout",
+        "failed",
+        "attempts"
+      ],
+      "steps": [
+        "Trigger five failed attempts",
+        "Immediately submit valid credentials"
+      ],
+      "expected": "Access remains blocked"
+    },
+    {
+      "id": "TC-004",
+      "revision": 1,
+      "area": "Login",
+      "title": "Reset failure count after success",
+      "tags": [
+        "lockout",
+        "failed",
+        "attempts"
+      ],
+      "steps": [
+        "Fail four times then sign in successfully",
+        "Sign out and fail once"
+      ],
+      "expected": "The account remains unlocked"
+    },
+    {
+      "id": "TC-005",
+      "revision": 1,
+      "area": "Login",
+      "title": "Release lock after timeout",
+      "tags": [
+        "lockout",
+        "failed",
+        "attempts"
+      ],
+      "steps": [
+        "Lock the demo account",
+        "Advance the clock 15 minutes and sign in correctly"
+      ],
+      "expected": "Access is restored"
+    },
+    {
+      "id": "TC-006",
+      "revision": 1,
+      "area": "Login",
+      "title": "Sign in with valid credentials",
+      "tags": [
+        "session",
+        "credentials"
+      ],
+      "steps": [
+        "Open the login page",
+        "Submit the seeded demo credentials"
+      ],
+      "expected": "A new session opens on the dashboard"
+    },
+    {
+      "id": "TC-007",
+      "revision": 1,
+      "area": "Login",
+      "title": "Reject unknown email",
+      "tags": [
+        "session",
+        "credentials"
+      ],
+      "steps": [
+        "Enter an unregistered demo address",
+        "Submit a password"
+      ],
+      "expected": "A generic credentials error appears"
+    },
+    {
+      "id": "TC-008",
+      "revision": 1,
+      "area": "Login",
+      "title": "End session on logout",
+      "tags": [
+        "session",
+        "credentials"
+      ],
+      "steps": [
+        "Sign in successfully",
+        "Select Log out and revisit the dashboard"
+      ],
+      "expected": "The login page appears"
+    },
+    {
+      "id": "TC-009",
+      "revision": 1,
+      "area": "User management",
+      "title": "Create a user profile",
+      "tags": [
+        "profile",
+        "lifecycle"
+      ],
+      "steps": [
+        "Open New user as admin",
+        "Save Ada with ada@example.test"
+      ],
+      "expected": "Ada appears once in the directory"
+    },
+    {
+      "id": "TC-010",
+      "revision": 1,
+      "area": "User management",
+      "title": "Edit a display name",
+      "tags": [
+        "profile",
+        "lifecycle"
+      ],
+      "steps": [
+        "Open Ada's profile",
+        "Save the name Ada Example and reload"
+      ],
+      "expected": "The updated name persists"
+    },
+    {
+      "id": "TC-011",
+      "revision": 1,
+      "area": "User management",
+      "title": "Deactivate a user",
+      "tags": [
+        "profile",
+        "lifecycle"
+      ],
+      "steps": [
+        "Select an active demo user",
+        "Confirm deactivation"
+      ],
+      "expected": "The status changes to inactive"
+    },
+    {
+      "id": "TC-012",
+      "revision": 1,
+      "area": "User management",
+      "title": "Restore an inactive user",
+      "tags": [
+        "profile",
+        "lifecycle"
+      ],
+      "steps": [
+        "Open the inactive user list",
+        "Reactivate Ada"
+      ],
+      "expected": "Ada returns to the active list"
+    },
+    {
+      "id": "TC-013",
+      "revision": 1,
+      "area": "User management",
+      "title": "Cancel profile edits",
+      "tags": [
+        "profile",
+        "lifecycle"
+      ],
+      "steps": [
+        "Change Ada's name",
+        "Cancel and reopen the profile"
+      ],
+      "expected": "The original name remains"
+    },
+    {
+      "id": "TC-014",
+      "revision": 1,
+      "area": "User management",
+      "title": "Send a team invitation",
+      "tags": [
+        "invite",
+        "pending"
+      ],
+      "steps": [
+        "Open Invite member",
+        "Submit new@example.test"
+      ],
+      "expected": "One pending invitation appears"
+    },
+    {
+      "id": "TC-015",
+      "revision": 1,
+      "area": "User management",
+      "title": "Prevent duplicate invitations",
+      "tags": [
+        "invite",
+        "pending"
+      ],
+      "steps": [
+        "Invite new@example.test",
+        "Invite the same address again"
+      ],
+      "expected": "Only one pending invitation exists"
+    },
+    {
+      "id": "TC-016",
+      "revision": 1,
+      "area": "User management",
+      "title": "Revoke an invitation",
+      "tags": [
+        "invite",
+        "pending"
+      ],
+      "steps": [
+        "Select a pending invite",
+        "Revoke it and open its demo link"
+      ],
+      "expected": "The link is invalid"
+    },
+    {
+      "id": "TC-017",
+      "revision": 1,
+      "area": "Permissions",
+      "title": "Allow admin role changes",
+      "tags": [
+        "role",
+        "access"
+      ],
+      "steps": [
+        "Sign in as admin",
+        "Assign editor to a viewer"
+      ],
+      "expected": "The new role persists"
+    },
+    {
+      "id": "TC-018",
+      "revision": 1,
+      "area": "Permissions",
+      "title": "Block viewer edits",
+      "tags": [
+        "role",
+        "access"
+      ],
+      "steps": [
+        "Sign in as viewer",
+        "Open a test case"
+      ],
+      "expected": "Edit controls are unavailable"
+    },
+    {
+      "id": "TC-019",
+      "revision": 1,
+      "area": "Permissions",
+      "title": "Allow editor updates",
+      "tags": [
+        "role",
+        "access"
+      ],
+      "steps": [
+        "Sign in as editor",
+        "Rename a test case and reload"
+      ],
+      "expected": "The new name persists"
+    },
+    {
+      "id": "TC-020",
+      "revision": 1,
+      "area": "Permissions",
+      "title": "Restrict settings to admins",
+      "tags": [
+        "role",
+        "access"
+      ],
+      "steps": [
+        "Sign in as editor",
+        "Open the admin settings page"
+      ],
+      "expected": "Access is denied"
+    },
+    {
+      "id": "TC-021",
+      "revision": 1,
+      "area": "Permissions",
+      "title": "Apply role downgrade",
+      "tags": [
+        "role",
+        "access"
+      ],
+      "steps": [
+        "Change an editor to viewer",
+        "Refresh the editor session"
+      ],
+      "expected": "Write controls disappear"
+    },
+    {
+      "id": "TC-022",
+      "revision": 1,
+      "area": "Permissions",
+      "title": "Hide other team records",
+      "tags": [
+        "isolation",
+        "team"
+      ],
+      "steps": [
+        "Sign in as a Red team member",
+        "List workspace records"
+      ],
+      "expected": "Only Red records appear"
+    },
+    {
+      "id": "TC-023",
+      "revision": 1,
+      "area": "Permissions",
+      "title": "Scope workspace search",
+      "tags": [
+        "isolation",
+        "team"
+      ],
+      "steps": [
+        "Create a Blue team case named Orbit",
+        "Search for Orbit as Red"
+      ],
+      "expected": "No Blue results appear"
+    },
+    {
+      "id": "TC-024",
+      "revision": 1,
+      "area": "Validation",
+      "title": "Reject malformed email",
+      "tags": [
+        "email",
+        "format"
+      ],
+      "steps": [
+        "Open registration",
+        "Submit ada.example.test"
+      ],
+      "expected": "An inline email error appears"
+    },
+    {
+      "id": "TC-025",
+      "revision": 1,
+      "area": "Validation",
+      "title": "Trim email whitespace",
+      "tags": [
+        "email",
+        "format"
+      ],
+      "steps": [
+        "Enter a valid address with outer spaces",
+        "Save the form"
+      ],
+      "expected": "The stored address has no outer spaces"
+    },
+    {
+      "id": "TC-026",
+      "revision": 1,
+      "area": "Validation",
+      "title": "Accept email aliases",
+      "tags": [
+        "email",
+        "format"
+      ],
+      "steps": [
+        "Open registration",
+        "Submit ada+qa@example.test"
+      ],
+      "expected": "The address is accepted"
+    },
+    {
+      "id": "TC-027",
+      "revision": 1,
+      "area": "Validation",
+      "title": "Reject short password",
+      "tags": [
+        "password",
+        "length"
+      ],
+      "steps": [
+        "Enter seven characters",
+        "Submit registration"
+      ],
+      "expected": "A minimum length error appears"
+    },
+    {
+      "id": "TC-028",
+      "revision": 1,
+      "area": "Validation",
+      "title": "Accept minimum password length",
+      "tags": [
+        "password",
+        "length"
+      ],
+      "steps": [
+        "Enter a valid eight-character password",
+        "Confirm and save"
+      ],
+      "expected": "The password is accepted"
+    },
+    {
+      "id": "TC-029",
+      "revision": 1,
+      "area": "Validation",
+      "title": "Reject mismatched confirmation",
+      "tags": [
+        "password",
+        "length"
+      ],
+      "steps": [
+        "Enter a valid password",
+        "Confirm with a different value"
+      ],
+      "expected": "A mismatch error appears"
+    },
+    {
+      "id": "TC-030",
+      "revision": 1,
+      "area": "Validation",
+      "title": "Require a password",
+      "tags": [
+        "password",
+        "length"
+      ],
+      "steps": [
+        "Leave both password fields blank",
+        "Submit registration"
+      ],
+      "expected": "A required field error appears"
+    }
+  ]
+}
