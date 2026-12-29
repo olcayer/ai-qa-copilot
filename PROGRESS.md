@@ -1,6 +1,27 @@
 ﻿# AI QA Copilot · 29 December 2026
 
-**Phase 4.1 verified offline.** Phase 4 previously used five approved EURI calls. Phase 4.1 made none. Three approved Phase 3 EURI chat requests completed. Phase 2 used two approved EURI batches. Phase 2.1 reused all 30 stored cases and used one approved batch of 40 synthetic query texts. Interactive usage remains opt-in. See [PROJECT_PLAN.md](PROJECT_PLAN.md) for the roadmap and [README.md](README.md) for first-time installation.
+**Four-service Docker stack verified locally.** Phase 4 previously used five approved EURI calls. Phase 4.1 made none. Three approved Phase 3 EURI chat requests completed. Phase 2 used two approved EURI batches. Phase 2.1 reused all 30 stored cases and used one approved batch of 40 synthetic query texts. Interactive usage remains opt-in. See [PROJECT_PLAN.md](PROJECT_PLAN.md) for the roadmap and [README.md](README.md) for first-time installation.
+
+## Phase 5.2 GitHub Actions CI
+
+Added [CI](.github/workflows/ci.yml) for pushes and pull requests to main. Local verification passed actionlint, both cached Docker builds, REST and WebSocket smoke checks, 63 Pytest tests and 12 Playwright tests. The hosted runner has not run yet. No EURI calls, image publishing or deployment.
+
+## Phase 5.1 Docker Desktop restart from Git Bash
+
+Resume check passed. All four existing services were healthy with infra_qa_data attached. The REST and WebSocket smoke checks passed without a rebuild, restart or external API call.
+
+```bash
+cd /c/Users/Dersim/ClaudeProjects/ai-qa-copilot
+docker compose --env-file .env -f infra/compose.yaml up --no-build -d --wait
+docker compose --env-file .env -f infra/compose.yaml ps
+docker compose --env-file .env -f infra/compose.yaml exec -T backend python - < infra/smoke.py
+```
+
+[Docker dashboard](http://127.0.0.1:3001) and [readiness](http://127.0.0.1:8001/health/ready) use separate loopback ports because development uses 3000 and 8000. See [the runbook](README.md#run-all-four-services-with-docker-desktop) for shutdown, logs, rebuilds and troubleshooting.
+
+- Both multi-stage builds passed. All four services were healthy. The Next.js process ran as node (1000) and FastAPI as qa (10001). The local key was absent from image metadata, build history and packaged application files. No EURI calls, AWS resources or deployment workflows were involved.
+- The original infra_qa_data mount stayed attached. Before and after table checksums matched for the 30-case catalog, 30 embeddings, 40 evaluation vectors and empty approvals table. Offline evaluation worked inside the backend container.
+- All 63 backend tests passed against Docker PostgreSQL and Redis. All 12 Playwright tests passed against the containerized dashboard. The in-container smoke test passed for REST, synthetic image, WebSocket upgrade and Redis session lifecycle. Backend dependency checks passed.
 
 ## Working functionality
 
@@ -12,7 +33,7 @@
 
 Replayed [three Phase 4 responses](evals/phase4-vision.json) through the server rules. Four failures with Active and five with Locked both gave Expected behaviour. Five with Active gave Potential defect. False warnings on the two healthy examples dropped from one to zero. These are regression results on the same observations. The revised extraction prompt has not been tested live.
 
-All 63 Pytest tests passed with PostgreSQL and Redis, including 16 visual checks. The targeted Playwright test verified the healthy verdict without a defect label. The production build and TypeScript passed. Added container host overrides and a root Docker ignore file. App images remain future work.
+All 63 Pytest tests passed with PostgreSQL and Redis, including 16 visual checks. The targeted Playwright test verified the healthy verdict without a defect label. The production build and TypeScript passed. Added container host overrides and a root Docker ignore file. The subsequent Docker build is recorded above.
 
 ## Phase 4 local verification (historical)
 
@@ -42,18 +63,18 @@ The Test Coverage Analysis panel shows retrieved evidence separately from option
 - Offline retrieval using the local cached EURI vectors found 29 of 30 labeled cases and no unrelated cases across nine requirements. REQ-002 missed TC-007. This includes a curated topic filter and is not a new held-out benchmark.
 - The dashboard is still local and unauthenticated. Proposed gaps, risk judgments and expected results require review. Approved cases are listed separately and do not change the retrieval benchmark. Deployment remains unstarted.
 
-## Restart from the repository root
+## Local development restart from the repository root
 
 Start Docker Desktop and use PowerShell. These commands assume the existing .env, virtual environment and installed npm packages. Skip services that are already running.
 
 **Terminal 1 — database, Redis and API**
 
 ```powershell
-docker compose --env-file .env -f infra/compose.yaml up -d --wait
+docker compose --env-file .env -f infra/compose.yaml up -d --wait db redis
 .\.venv\Scripts\python.exe -m uvicorn apps.api.app.main:app --host 127.0.0.1 --port 8000 --reload
 ```
 
-[Readiness](http://127.0.0.1:8000/health/ready) should report 30 cases. The volume persists between restarts. For a fresh volume, run `.\.venv\Scripts\python.exe -m apps.api.app.catalog.store` after Compose starts to create the extension and seed the catalog.
+[Readiness](http://127.0.0.1:8000/health/ready) should report 30 cases. The volume persists between restarts. For a fresh volume, run `.\.venv\Scripts\python.exe -m apps.api.app.bootstrap` after Compose starts to create the extension and seed the catalog.
 
 **Terminal 2 — web**
 
@@ -67,7 +88,7 @@ npm.cmd --prefix apps/web run dev
 npm.cmd --prefix apps/web run dashboard
 ```
 
-This opens [the dashboard](http://127.0.0.1:3000/) in a temporary Edge profile on Windows. Close that window to end the browser session. Stop the servers with Ctrl+C and use `docker compose --env-file .env -f infra/compose.yaml down` to stop the database and Redis.
+This opens [the dashboard](http://127.0.0.1:3000/) in a temporary Edge profile on Windows. Close that window to end the browser session. Stop the servers with Ctrl+C and use `docker compose --env-file .env -f infra/compose.yaml stop db redis` to stop the shared database and Redis when no other stack needs them.
 
 ## Phase 1 verification (historical)
 

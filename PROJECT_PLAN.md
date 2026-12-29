@@ -1,6 +1,6 @@
 # AI QA Copilot
 
-**Status as of 29 December 2026** — Phase 4 is implemented locally with mocked EURI operations. Live media verification and later phases remain pending. See [PROGRESS.md](PROGRESS.md) for restart commands, verification results and known issues.
+**Status as of 29 December 2026** — Phase 4.1 and local containerization are verified. AWS and deployment automation remain planned. See [PROGRESS.md](PROGRESS.md) for restart commands, verification results and known issues.
 
 EURI is the primary AI provider across the project. Use the OpenAI-compatible SDK only with https://api.euron.one/api/v1/euri and the server-side EURI_API_KEY. Never call the direct OpenAI API. Use euri-embedding at its default 1,024 dimensions for both indexing and retrieval. Verify future capabilities before choosing models.
 
@@ -82,7 +82,7 @@ ai-qa-copilot/
   docs/                     Design decisions, learning notes and runbooks
 ```
 
-Keep a Dockerfile alongside each deployable app. Introduce directories as their phases begin.
+Local deployment uses apps/web/Dockerfile and apps/api/Dockerfile with infra/compose.yaml. Standalone Next.js proxies browser REST and WebSocket traffic to backend:8000. Compose DNS resolves db:5432 and redis:6379. Health checks order startup and a non-overwriting bootstrap preserves the existing pgvector catalog. See [the Docker runbook](README.md#run-all-four-services-with-docker-desktop). Runtime secrets stay out of builds. The stack is local and unauthenticated.
 
 ## 4. Proposed API endpoints
 
@@ -112,7 +112,9 @@ Return a stable error code and request ID. Distinguish invalid input, denied acc
 | 3. RAG and tools (local implementation) | Cited explanations, draft review, coverage tools and access controls | Reject unknown citations and unauthorized tool calls. Verify only approved drafts persist and retries create no duplicates. |
 | 3.1. AI quality and grounding (complete) | Evidence review, duplicate and contradiction warnings, optional drafts and server approval gate | Block the nine historical unresolved drafts and compare with held-out generation. |
 | 4. Live assistant (local implementation) | Redis session controls, capture preview and turn-based EURI vision and voice | Verify consent, interruption, permission denial, disconnect cleanup and session expiry with synthetic media. |
-| 5. AWS staging | Docker builds, infrastructure as code, CI/CD and dashboards | Deploy to staging, pass smoke tests and demonstrate rollback and alert delivery. |
+| 4.1. Live reliability (complete) | Deterministic validation of visual observations | Replay the recorded login states and handle ambiguous evidence. |
+| Local containerization (complete) | Multi-stage non-root images, Docker Compose, persisted pgvector data and disposable Redis sessions | Start all four services with one command, exercise REST and WebSockets, and verify database checksums. |
+| 5. AWS staging | Infrastructure as code, CI/CD and dashboards | Deploy to staging, pass smoke tests and demonstrate rollback and alert delivery. |
 | 6. Release readiness | Load tests, security review, recovery exercises and operating guide | Meet agreed quality, latency and cost targets, restore a backup successfully and obtain release approval. Keep all QA content synthetic. |
 
 Phase 4 uses documented EURI image analysis, file transcription and speech synthesis. Native bidirectional audio/video support was not established. See [the local protocol and limitations](README.md#live-qa-assistant). No live EURI requests were made for this implementation. The single-user socket design is limited to localhost.

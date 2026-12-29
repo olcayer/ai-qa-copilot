@@ -1,4 +1,5 @@
 export default {
+  ...(process.env.DOCKER_STANDALONE === "1" ? { output: "standalone" } : {}),
   turbopack: { root: import.meta.dirname },
   outputFileTracingRoot: import.meta.dirname,
   async rewrites() {

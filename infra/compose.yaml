@@ -1,4 +1,53 @@
 services:
+  backend:
+    build:
+      context: ..
+      dockerfile: apps/api/Dockerfile
+    init: true
+    environment:
+      POSTGRES_HOST: db
+      POSTGRES_PORT: "5432"
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      WEB_PORT: "3001"
+      API_PORT: "8001"
+      EURI_API_KEY: ${EURI_API_KEY:-}
+      QA_ENABLE_EURI: ${QA_ENABLE_EURI:-0}
+      QA_ENABLE_CHAT: ${QA_ENABLE_CHAT:-0}
+      QA_ENABLE_LIVE: ${QA_ENABLE_LIVE:-0}
+      QA_ENABLE_VOICE: ${QA_ENABLE_VOICE:-0}
+      QA_MIN_COSINE: ${QA_MIN_COSINE:-0.689}
+      QA_HYBRID_MIN_KEYWORD: ${QA_HYBRID_MIN_KEYWORD:-1}
+    ports:
+      - "127.0.0.1:8001:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/health/ready', timeout=3)"]
+      interval: 10s
+      start_period: 15s
+      timeout: 5s
+      retries: 5
+  frontend:
+    build:
+      context: ..
+      dockerfile: apps/web/Dockerfile
+    init: true
+    ports:
+      - "127.0.0.1:3001:3000"
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      start_period: 10s
+      timeout: 5s
+      retries: 5
   redis:
     image: redis:7-alpine
     command: ["redis-server", "--save", "", "--appendonly", "no"]

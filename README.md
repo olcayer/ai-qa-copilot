@@ -2,7 +2,68 @@
 
 Explore 30 synthetic cases for login, user management, permissions and validation. This unauthenticated teaching app runs on loopback only. Use synthetic data only. Keyword Search runs without an API key. Semantic Search is optional and sends text to EURI when enabled.
 
-## Setup
+## Run all four services with Docker Desktop
+
+Use Linux containers and Git Bash from the repository root. On a fresh checkout only, create the root environment file with `test -f .env || cp .env.example .env`. Keep the existing credentials and ports if the database is already initialized. Docker builds install all runtime dependencies. Host Python and Node are optional for this path.
+
+### Start or rebuild
+
+```bash
+cd /c/Users/Dersim/ClaudeProjects/ai-qa-copilot
+docker compose --env-file .env -f infra/compose.yaml up --build -d --wait
+```
+
+Open the [Docker dashboard](http://127.0.0.1:3001) or [synthetic demo](http://127.0.0.1:3001/demo). To resume with existing images, run `docker compose --env-file .env -f infra/compose.yaml up --no-build -d --wait`. If all four services are already healthy, skip startup and run the smoke check below. Repeat the build command after source or dependency changes.
+
+| Service | Host | Compose address | Readiness check |
+| --- | --- | --- | --- |
+| frontend | [Dashboard](http://127.0.0.1:3001) | frontend:3000 | HTTP GET / |
+| backend | [API](http://127.0.0.1:8001/docs) | backend:8000 | HTTP GET /health/ready reads the catalog |
+| db | 127.0.0.1:5433 by default | db:5432 | pg_isready |
+| redis | 127.0.0.1:6380 by default | redis:6379 | redis-cli ping |
+
+Compose's default bridge provides service DNS. The backend waits for both stores, then creates missing tables and inserts the synthetic snapshot only when absent. Existing catalog content, approval records, embeddings and evaluation vectors are preserved. A new volume starts without model vectors. Use the separately authorized indexing commands below only if needed. Frontend startup waits for API readiness. Browser REST and WebSocket requests share port 3001 and Next.js proxies them to backend:8000. All host ports bind to loopback.
+
+The multi-stage images use Node 22 standalone output and a Python 3.12 virtual environment. Both application processes run as non-root users. Keep EURI_API_KEY in the ignored root .env. Compose supplies it only to the running backend. Docker administrators can inspect container environments, so avoid sharing expanded Compose configuration or environment dumps. Use `config --quiet` for validation. Changes to .env take effect with `up -d --wait`. Docker-only settings do not change the development servers.
+
+### Inspect and test from Git Bash
+
+```bash
+docker compose --env-file .env -f infra/compose.yaml ps
+docker compose --env-file .env -f infra/compose.yaml logs --tail=80 backend frontend
+docker compose --env-file .env -f infra/compose.yaml exec -T backend python - < infra/smoke.py
+curl -fsS http://127.0.0.1:8001/health/ready
+```
+
+The smoke script runs in the backend container, checks service discovery, visits the dashboard, calls GET and POST routes through Next.js, loads a demo image and starts and stops a WebSocket session. No EURI calls are made. To follow logs continuously, add `-f` after `logs`.
+
+With local test dependencies from the development setup and Chromium installed, run the full suites against the same stores and Docker UI.
+
+```bash
+TEST_POSTGRES=1 TEST_REDIS=1 .venv/Scripts/python.exe -m pytest -q apps/api/tests
+QA_TEST_URL=http://127.0.0.1:3001 npm --prefix apps/web test
+```
+
+### Stop and troubleshoot
+
+```bash
+docker compose --env-file .env -f infra/compose.yaml stop
+docker compose --env-file .env -f infra/compose.yaml up -d --wait
+```
+
+Use the first command to stop and the second to resume. To remove the stack's containers and default network while retaining PostgreSQL, use `docker compose --env-file .env -f infra/compose.yaml down`. Never use the volume removal flag. Redis holds ephemeral counters. Stopping shared stores also affects local development. To keep the stores available, run `docker compose --env-file .env -f infra/compose.yaml stop frontend backend`.
+
+- **Missing or unexpected data** — Use the same Compose file and default project name infra. Check `docker volume inspect infra_qa_data`. Changing the project name can select a different volume. Restore the original .env credentials if authentication fails. Do not reseed to fix a connection error.
+- **Startup failure** — Check `docker compose --env-file .env -f infra/compose.yaml config --quiet`, then inspect service status and logs. Confirm ports 3001 and 8001 are free. POSTGRES_PORT and REDIS_PORT control only published database and cache ports.
+- **Stale image or proxy failure** — Check backend readiness, then run `docker compose --env-file .env -f infra/compose.yaml build --no-cache backend frontend` followed by `up -d --wait` with the same Compose options. Use the loopback dashboard URL so the browser origin matches the WebSocket allowlist.
+
+## GitHub Actions CI
+
+[CI](.github/workflows/ci.yml) runs on pushes to main and pull requests targeting main. It builds both images with Compose, waits for all four services, runs the container smoke script, then runs Pytest and Playwright against the stack. The runner uses a disposable database password, an empty EURI key and disabled provider flags. Tests mock AI responses. No repository secrets, image registry or cloud account are needed.
+
+To reproduce the checks, use the Git Bash build and test commands above. Failed runs show Compose status and recent service logs before cleanup. Images stay on the runner.
+
+## Local development setup
 
 Use PowerShell from the repository root with Python 3.12, Node.js 22, npm and Docker Desktop running Linux containers. Commands use the existing ignored virtual environment. On a fresh clone without one, first run `py -3.12 -m venv .venv`.
 
@@ -10,14 +71,13 @@ Use PowerShell from the repository root with Python 3.12, Node.js 22, npm and Do
 if (!(Test-Path .env)) { Copy-Item .env.example .env }
 .\.venv\Scripts\python.exe -m pip install -r apps/api/requirements.txt
 npm.cmd --prefix apps/web ci
-docker compose --env-file .env -f infra/compose.yaml up -d --wait
-.\.venv\Scripts\python.exe -m apps.api.app.catalog.store
-.\.venv\Scripts\python.exe -m apps.api.app.routes.coverage
+docker compose --env-file .env -f infra/compose.yaml up -d --wait db redis
+.\.venv\Scripts\python.exe -m apps.api.app.bootstrap
 ```
 
-The example password is for this disposable local database only. Set any custom password before first startup. PostgreSQL initializes credentials once per volume. Set POSTGRES_PORT in .env if 5433 is occupied. The catalog command enables pgvector and replaces the demo catalog snapshot with data from `data/synthetic/catalog.json`. Repeat it after changing the fixtures. The last command creates the approved-case table. For an existing Phase 2 database, run only that last command once.
+The example password is for this disposable local database only. Set any custom password before first startup. PostgreSQL initializes credentials once per volume. Set POSTGRES_PORT in .env if 5433 is occupied. Bootstrap creates missing schema and seeds only a missing snapshot. The existing `.\.venv\Scripts\python.exe -m apps.api.app.catalog.store` command replaces the catalog, so reserve it for deliberate fixture changes.
 
-## Run
+## Run locally
 
 Start FastAPI in one terminal from the root.
 
@@ -35,7 +95,7 @@ For an extension-free dashboard, run `npm.cmd --prefix apps/web run dashboard` i
 
 Open [the dashboard](http://127.0.0.1:3000). Select Email validation, enter **aliases**, and click **Search cases**. Select TC-026 to review its steps and expected result. Export reports intentionally has no matches.
 
-Next.js proxies /api requests to FastAPI on port 8000. See [interactive API docs](http://127.0.0.1:8000/docs) for the paginated requirements list, test case lookup and recommendations. [Liveness](http://127.0.0.1:8000/health/live) checks the process. [Readiness](http://127.0.0.1:8000/health/ready) reads the catalog. For a 503, check Docker and repeat the seed command.
+Next.js proxies /api requests to FastAPI on port 8000. See [interactive API docs](http://127.0.0.1:8000/docs) for the paginated requirements list, test case lookup and recommendations. [Liveness](http://127.0.0.1:8000/health/live) checks the process. [Readiness](http://127.0.0.1:8000/health/ready) reads the catalog. For a 503, check Docker and database credentials before running the non-overwriting bootstrap.
 
 For a database-free demo only, set `$env:QA_FIXTURES='1'` before starting FastAPI to read the JSON file directly. Readiness then checks that file. Remove the override with `Remove-Item Env:QA_FIXTURES` and restart to use PostgreSQL. A database outage still returns 503 in database mode. Fixture mode supports keyword retrieval only.
 
@@ -143,15 +203,11 @@ After four failures, check valid credentials (TC-002) or choose the boundary que
 
 Replay the three recorded observations and ambiguity tests offline with `.\.venv\Scripts\python.exe -m pytest -q apps/api/tests/test_visual.py`.
 
-### Docker preparation
-
-Local defaults are unchanged. A future API container on the Compose network can use POSTGRES_HOST=db, POSTGRES_PORT=5432, REDIS_HOST=redis and REDIS_PORT=6379. Set these in the API container only. The current root .env ports are host mappings. For a web image set API_ORIGIN=http://api:8000 at Next.js build time for HTTP rewrites. The browser socket still targets the host loopback port 8000. The root .dockerignore excludes local credentials and build artifacts. Compose currently runs only PostgreSQL and Redis.
-
 ### Run the local preview
 
 Use the setup and startup commands above. For an existing Phase 3 checkout, refresh Python dependencies in the existing virtual environment, start Compose and restart FastAPI. No catalog reseed is required. Redis runs on 127.0.0.1:6380 by default. Change REDIS_PORT in the root .env for a port conflict. If Redis is unavailable, live sessions fail closed and the explorer remains independent.
 
-1. In an isolated Chromium profile, open the dashboard at http://127.0.0.1:3000. In **Live QA Assistant**, open **synthetic QA Lab** in its own tab. Choose Four failures, Fifth failure or Simulate defect. The simulated defect shows an active account after five failures.
+1. In an isolated Chromium profile, open http://127.0.0.1:3001 for Docker or http://127.0.0.1:3000 for development. In **Live QA Assistant**, open **synthetic QA Lab** in its own tab. Choose Four failures, Fifth failure or Simulate defect. The simulated defect shows an active account after five failures.
 2. Return to the dashboard, consent and start a session. Choose **Share demo tab** and select only the QA Lab browser tab. Display capture requires browser permission and Capture Handle support. Windows, monitors, unrelated tabs and unverifiable sources are rejected.
 3. Review the local tab preview and the separate image that would be analysed. The demo uses a fixed 800 by 400 PNG per state. Only the verified state identifier and selected question cross the socket for image analysis. FastAPI recreates the same PNG from the allowlist. The desktop, browser chrome, notifications, arbitrary uploads and raw captured frames cannot be sent through the image operation. Changes outside the synthetic panel cannot be diagnosed.
 4. Live provider calls default to off. After approval and review of provider retention, set QA_ENABLE_LIVE=1 with EURI_API_KEY in the ignored root .env and restart FastAPI. Choose a question and explicitly confirm each image. The assistant separates visible evidence, possible defects and the next check. Compare against TC-001, TC-002 and TC-003. A screenshot cannot establish server behavior. No defect is filed automatically.
@@ -160,7 +216,7 @@ Use the setup and startup commands above. For an existing Phase 3 checkout, refr
 
 ### Protocol and limits
 
-The Next.js client connects directly to ws://127.0.0.1:8000/api/v1/live/ws from localhost or 127.0.0.1 on port 3000. Only loopback use is intended. The socket owns a single non-resumable session. Origin checks do not authenticate users. Do not expose these ports to a network.
+Docker proxies ws://127.0.0.1:3001/api/v1/live/ws through Next.js. The development client connects directly to ws://127.0.0.1:8000/api/v1/live/ws from localhost or 127.0.0.1 on port 3000. Only loopback use is intended. The socket owns a single non-resumable session. Origin checks do not authenticate users. Do not expose these ports to a network.
 
 - Send the text `start` within eight seconds. The server returns `started` with flags, lifetime and allowance. Then send JSON with type `analyse`, `voice` or `speak` and explicit `confirm: true`. Send `{"type":"stop"}` to end. Replies include `working`, `guidance`, `command`, `speech` and `error`. Close codes include 4001 for expiry, 1008 for invalid commands and 1011 for Redis failure.
 - Sessions last five minutes with six provider operations, one in flight, a shared five-second cooldown and a shared 12-operation window lasting ten minutes from the first call. Failed provider attempts consume allowance. No automatic retries. The server limits each operation to 25 seconds, commands to 130,000 characters, WebM clips to 96,000 bytes and vision output to 300 tokens.
@@ -196,5 +252,5 @@ The Phase 1 baseline uses `evals/labels.json`. Across eight covered requirements
 Stop both application terminals with Ctrl+C. From the root, run the following to stop Redis and PostgreSQL while preserving the catalog volume.
 
 ```powershell
-docker compose --env-file .env -f infra/compose.yaml down
+docker compose --env-file .env -f infra/compose.yaml stop db redis
 ```

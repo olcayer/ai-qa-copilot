@@ -81,7 +81,10 @@ export default function LiveAssistant() {
   function start() {
     if (!consent || socket.current) return;
     notify(""); setPhase("Connecting");
-    const ws = new WebSocket("ws://127.0.0.1:8000/api/v1/live/ws");
+    const endpoint = process.env.NEXT_PUBLIC_PROXY_WS === "1"
+      ? new URL("/api/v1/live/ws", window.location.origin.replace(/^http/, "ws"))
+      : "ws://127.0.0.1:8000/api/v1/live/ws";
+    const ws = new WebSocket(endpoint);
     socket.current = ws;
     ws.onopen = () => { if (socket.current === ws) ws.send("start"); };
     ws.onclose = e => {

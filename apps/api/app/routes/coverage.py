@@ -10,6 +10,7 @@ from psycopg.types.json import Jsonb
 from pydantic import BaseModel, ConfigDict, StrictBool
 
 from .. import coverage
+from ..origins import WRITE_ORIGINS
 from ..catalog import store
 from .catalog import lookup
 
@@ -25,8 +26,7 @@ SCHEMA = """CREATE TABLE IF NOT EXISTS qa_approved_cases (
 
 
 def local_write(request: Request):
-    if request.headers.get("origin") not in (None, "http://localhost:3000", "http://127.0.0.1:3000",
-                                              "http://localhost:8000", "http://127.0.0.1:8000"):
+    if request.headers.get("origin") not in WRITE_ORIGINS:
         raise HTTPException(403, "invalid_origin")
     if request.headers.get("x-qa-review") != "1":
         raise HTTPException(403, "review_header_required")

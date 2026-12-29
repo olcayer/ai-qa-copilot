@@ -11,11 +11,11 @@ from fastapi import APIRouter, HTTPException, Response, WebSocket, WebSocketDisc
 from redis.asyncio import Redis
 from redis.exceptions import RedisError
 
+from ..origins import WEB_ORIGINS
 from . import provider
 from .demo import QUESTIONS, STATES, screenshot
 
 router = APIRouter(prefix="/api/v1/live")
-ORIGINS = {"http://127.0.0.1:3000", "http://localhost:3000"}
 TTL = 300
 LIMIT = 6
 PREFIX = "qa:live:"
@@ -123,7 +123,7 @@ async def serve(ws, db, key):
 
 @router.websocket("/ws")
 async def live(ws: WebSocket):
-    if ws.headers.get("origin") not in ORIGINS:
+    if ws.headers.get("origin") not in WEB_ORIGINS:
         await ws.close(code=1008)
         return
     await ws.accept()
