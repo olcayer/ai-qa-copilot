@@ -1,0 +1,17 @@
+{
+  "tuning_unrelated": [
+    "Can I change the currency on my invoices?",
+    "Can I schedule a calendar reminder?"
+  ],
+  "held_out": {
+    "REQ-001": ["Account lockout after repeated login failures", "How many bad guesses before I get locked out?"],
+    "REQ-002": ["Sign in and end a login session", "What happens when I authenticate and then leave the site?"],
+    "REQ-003": ["Create, edit, deactivate and restore a user", "Can staff profiles be added, updated, suspended and brought back?"],
+    "REQ-004": ["Send and revoke team invitations", "How do I manage requests for coworkers to join?"],
+    "REQ-005": ["Restrict editing and settings by role", "What can viewers, editors and admins do?"],
+    "REQ-006": ["Keep workspace records private between teams", "Can members find data belonging to a different group?"],
+    "REQ-007": ["Validate email addresses and aliases", "Which formats are allowed for an electronic mail address?"],
+    "REQ-008": ["Check password length and matching confirmation", "How long must my secret be and do I have to type it twice?"],
+    "REQ-009": ["How do I pay for a subscription?", "Can I switch the dashboard to dark mode?", "Where can I download a receipt?", "How do I change my time zone?"]
+  }
+}

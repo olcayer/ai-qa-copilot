@@ -1,6 +1,8 @@
 # AI QA Copilot
 
-**Status as of 28 December 2026** — Phase 1 is complete and verified locally. Phase 2 and all subsequent phases remain planned. See [PROGRESS.md](PROGRESS.md) for restart commands, verification results and known issues.
+**Status as of 29 December 2026** — Phase 2.1 is complete with EURI and offline evaluation. Later phases remain planned. See [PROGRESS.md](PROGRESS.md) for restart commands, verification results and known issues.
+
+EURI is the primary AI provider across the project. Use the OpenAI-compatible SDK only with https://api.euron.one/api/v1/euri and the server-side EURI_API_KEY. Never call the direct OpenAI API. Use euri-embedding at its default 1,024 dimensions for both indexing and retrieval. Verify future capabilities before choosing models.
 
 ## 1. Project requirements
 
@@ -14,9 +16,9 @@ For example, selecting “Lock a demo account after five failed attempts” shou
 
 ### Target capabilities
 
-- **Recommendations** — Use OpenAI embeddings, pgvector semantic search and retrieval-augmented generation (RAG) to explain matches and draft missing positive, negative and boundary cases. Let engineers review drafts before saving.
+- **Recommendations** — Use EURI embeddings, pgvector semantic search and retrieval-augmented generation (RAG) to explain matches and draft missing positive, negative and boundary cases. Let engineers review drafts before saving.
 - **Agent tools** — Allow bounded searches, test lookups and coverage comparisons. Show which sources informed each suggestion.
-- **Live assistance** — Support opt-in microphone input, spoken responses and screen sharing over WebSockets with Gemini Live. Provide visible sharing indicators, mute and stop controls.
+- **Live assistance** — Support opt-in microphone input, spoken responses and screen sharing over WebSockets subject to EURI capability review. Provide visible sharing indicators, mute and stop controls.
 - **Operations** — Automate tested Docker releases through GitHub Actions, ECR and ECS Fargate. Track reliability, latency and model usage with CloudWatch and Grafana.
 
 ### Constraints and safeguards
@@ -36,10 +38,10 @@ Browser (Next.js, TypeScript, Tailwind CSS)
     v                                 v
 Next.js web service              FastAPI service
                                   |-- Catalog and retrieval --> PostgreSQL + pgvector
-                                  |-- Recommendations -------> OpenAI embeddings and generation
+                                  |-- Recommendations -------> EURI embeddings and generation
                                   |-- Agent tools -----------> Authorized catalog and retrieval
                                   |-- Session controls ------> Redis
-                                  +-- Live gateway ----------> Gemini Live API
+                                  +-- Live gateway ----------> Future provider capability review
 
 Web and API services --> CloudWatch logs and metrics --> Grafana dashboards
 ```
@@ -49,9 +51,9 @@ Web and API services --> CloudWatch logs and metrics --> Grafana dashboards
 1. **Catalog** — Seed synthetic projects, requirements and test cases with stable IDs, revisions, tags, preconditions, steps and expected results. Store requirement-to-test links separately for coverage reports. Keep evaluation labels out of model inputs.
 2. **Indexing** — Embed each test case as a single document initially. Record its content hash, model, dimensions and revision. Re-embed changed cases and rebuild a separate index when models change. Switch only after evaluation. PostgreSQL keeps vectors and source records together.
 3. **Retrieval** — Authorize the requirement, embed its text and rank current cases within the same project using cosine distance. Begin with exact search for the small corpus. Tune the result count and relevance threshold on labeled examples. Return an explicit no-match state for weak evidence.
-4. **Generation** — Send only selected synthetic context to OpenAI. Validate structured drafts and check all citations against retrieved IDs. Treat retrieved text as untrusted data. If generation fails, display retrieved cases. If embeddings fail, label the keyword fallback.
+4. **Generation** — Send only selected synthetic context to EURI. Validate structured drafts and check all citations against retrieved IDs. Treat retrieved text as untrusted data. If generation fails, display retrieved cases. If embeddings fail, label the keyword fallback.
 5. **Tools** — Expose read-only search, fetch and coverage functions with typed arguments. Enforce project scope in the service, cap tool calls and elapsed time, and deny arbitrary SQL, shell access and external URLs. Saving a draft requires an explicit user action outside the agent.
-6. **Live** — After consent, FastAPI creates a short-lived session bound to the user and project. Validate origin, identity and session ownership at WebSocket connection. Relay bounded audio chunks and sampled frames to Gemini, then stream replies back. Limit queues, drop stale frames and stop browser tracks and upstream connections on stop, timeout or disconnect. Require fresh consent to resume.
+6. **Live** — After consent, FastAPI creates a short-lived session bound to the user and project. Validate origin, identity and session ownership at WebSocket connection. Relay bounded audio chunks and sampled frames to an approved live endpoint, then stream replies back. Limit queues, drop stale frames and stop browser tracks and upstream connections on stop, timeout or disconnect. Require fresh consent to resume.
 7. **Redis** — Add shared rate counters and expiring session metadata when needed. Keep active media streams in memory on the connected task. PostgreSQL remains authoritative. Fail closed if live session authorization cannot be checked.
 
 ## 3. Proposed folder structure
@@ -69,7 +71,7 @@ ai-qa-copilot/
         retrieval/          Keyword ranking, embeddings and vector queries
         recommendations/    RAG, output validation and agent tools
         live/               Session lifecycle and streaming
-        providers/          OpenAI and Gemini adapters
+        providers/          EURI adapters
       migrations/           PostgreSQL schema and pgvector changes
       tests/                Pytest unit and integration suites
   data/synthetic/           Versioned scenarios and seed records
@@ -91,7 +93,7 @@ Use JSON over HTTPS under `/api/v1` for application routes. Health probes sit ou
 | GET | `/health/live`, `/health/ready` | Check process health and required dependencies separately | 1 |
 | GET | `/requirements` | List paginated synthetic scenarios | 1 |
 | GET | `/test-cases/{id}` | Read a case and its revision | 1 |
-| POST | `/recommendations` | Accept requirement ID and bounded result count. Return ranked matches, ranking method and later cited drafts | 1–3 |
+| POST | `/recommendations` | Accept requirement ID, keyword, semantic or hybrid method, optional query and bounded result count. Return ranked matches, ranking method and later cited drafts | 1–3 |
 | GET | `/requirements/{id}/coverage` | Show linked tests and uncovered criteria | 3 |
 | POST | `/recommendations/{id}/accept` | Save a reviewed draft by draft ID with an idempotency key | 3 |
 | POST | `/live/sessions` | Create an expiring session for an authorized scenario and selected media types | 4 |
@@ -105,11 +107,16 @@ Return a stable error code and request ID. Distinguish invalid input, denied acc
 | Phase | Deliverable | Exit criterion |
 | --- | --- | --- |
 | 1. Local MVP — complete | 30 synthetic tests, nine requirements, PostgreSQL, FastAPI keyword search and Next.js UI | Playwright verified selection, ranked results, details and no matches. Mean Recall@5 was 93.3% on eight covered requirements. |
-| 2. Semantic search | OpenAI embedding adapter and pgvector retrieval | Compare keyword and vector ranking on the same held-out scenarios. Verify revision handling and fallback. Retain the baseline if semantic ranking underperforms. |
+| 2. Semantic search (complete) | EURI batch embeddings, versioned pgvector records, exact cosine search, labeled keyword fallback and UI selector | Compare keyword and vector ranking on the same held-out scenarios. Verify revision handling and fallback. Retain the baseline if semantic ranking underperforms. |
+| 2.1. Retrieval optimization (complete) | RRF hybrid search, configurable relevance thresholds and cached evaluation queries | Compare recall, precision, MRR and unrelated hits on separate tuning and held-out queries. |
 | 3. RAG and tools | Cited explanations, draft review, coverage tools and access controls | Reject unknown citations and unauthorized tool calls. Verify only approved drafts persist and retries create no duplicates. |
-| 4. Live assistant | Redis session controls, browser capture, WebSocket relay and Gemini Live | Verify consent, interruption, permission denial, disconnect cleanup and session expiry with synthetic media. |
+| 4. Live assistant | Redis session controls, browser capture, WebSocket relay and provider capability review | Verify consent, interruption, permission denial, disconnect cleanup and session expiry with synthetic media. |
 | 5. AWS staging | Docker builds, infrastructure as code, CI/CD and dashboards | Deploy to staging, pass smoke tests and demonstrate rollback and alert delivery. |
 | 6. Release readiness | Load tests, security review, recovery exercises and operating guide | Meet agreed quality, latency and cost targets, restore a backup successfully and obtain release approval. Keep all QA content synthetic. |
+
+Phase 2.1 selected a cosine minimum of 0.689 and a hybrid keyword minimum of 1. Hybrid held-out Recall@5 was 55.4%, Precision@5 was 41.2% and MRR@5 was 0.688 with zero hits on four unrelated queries. The old semantic cutoff retrieved more relevant cases but produced 20 unrelated hits. Keep keyword as default and validate on more topics before generalizing.
+
+The original Phase 2 benchmark uses the original nine requirements and nine paraphrases with the same relevance labels. Keyword Recall@5 measured 93.3% and 31.7% respectively. Mocked tests verified all 30 vector writes, stale record handling and fallback. EURI scored 64.2% and 85.0% respectively. Keep keyword as default because it performed better on original requirements and avoided the five false matches per unrelated query at the provisional 0.30 threshold. See [PROGRESS.md](PROGRESS.md).
 
 For each phase, record the design choice, a reproducible demo, observed failures and evaluation results. Verify current provider contracts, regional availability and quotas before integration.
 

@@ -19,6 +19,8 @@ async function api(path: string, body?: object) {
 export default function Dashboard() {
   const [requirements, setRequirements] = useState<Requirement[]>([]);
   const [id, setId] = useState("");
+  const [method, setMethod] = useState("keyword");
+  const [actual, setActual] = useState("keyword");
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<Case[] | null>(null);
   const [selected, select] = useState(0);
@@ -32,7 +34,8 @@ export default function Dashboard() {
     setError(false);
     setResults(null);
     try {
-      const data = await api("recommendations", { requirement_id, query });
+      const data = await api("recommendations", { requirement_id, query, method });
+      setActual(data.method);
       select(0);
       setResults(data.matches);
     } catch { setError(true); }
@@ -64,31 +67,40 @@ export default function Dashboard() {
       <h1 className="text-3xl font-bold tracking-tight">Test case explorer</h1>
       <p className="mt-2 mb-6 text-slate-600">Find existing tests for a requirement and review their expected behavior.</p>
       <form className="panel mb-6 p-6" onSubmit={event => { event.preventDefault(); search(id, query); }}>
-        <fieldset disabled={busy || !id} className="grid items-end gap-4 md:grid-cols-[1.3fr_1fr_auto]">
+        <fieldset disabled={busy || !id} className="grid items-end gap-4 md:grid-cols-2 lg:grid-cols-[1fr_1.6fr_1.5fr_auto]">
+          <label>Search method
+            <select value={method} onChange={e => { setMethod(e.target.value); setQuery(""); setResults(null); }}>
+              <option value="keyword">Keyword Search</option>
+              <option value="semantic">Semantic Search</option>
+              <option value="hybrid">Hybrid Search</option>
+            </select>
+          </label>
           <label>Requirement
             <select value={id} onChange={e => { setId(e.target.value); setQuery(""); setResults(null); }}>
               {requirements.map(r => <option key={r.id} value={r.id}>{r.id} · {r.title}</option>)}
             </select>
           </label>
-          <label>Keywords <span className="font-normal text-slate-500">(optional)</span>
-            <input type="search" placeholder="Filter by words in a case" maxLength={80} value={query}
+          <label>{method !== "keyword" ? "Synthetic question" : "Keywords"} <span className="font-normal text-slate-500">(optional)</span>
+            <input type="search" placeholder={method !== "keyword" ? "What if I mistype my password?" : "Filter by words in a case"} maxLength={80} value={query}
               onChange={e => { setQuery(e.target.value); setResults(null); }}/>
           </label>
           <button className="h-11 rounded-lg bg-teal-700 px-6 font-semibold text-white hover:bg-teal-800">Search cases</button>
         </fieldset>
+        {method !== "keyword" && <p className="mt-4 text-sm">Use synthetic data only. Search sends your question or, if blank, the selected requirement to EURI when enabled. Charges may apply.</p>}
         {current && <p className="mt-4 text-sm text-slate-600"><strong>{current.area}</strong> · {current.description}</p>}
       </form>
       <div role="status">
+        {results && method !== actual && <p className="mb-3 text-amber-900">EURI search unavailable. Showing keyword results for the same text.</p>}
         {busy ? "Searching…" : error ? <p>Catalog unavailable. Check the API and database, then <button className="underline" onClick={() => location.reload()}>reload</button>.</p>
-          : !results ? "Select Search cases to update the results." : !results.length ? "No matching test cases. Try another requirement or remove keywords." : null}
+          : !results ? "Select Search cases to update the results." : !results.length ? "No matching test cases. Try another requirement or rephrase your search." : null}
       </div>
       {detail && results && <div className="grid items-start gap-5 md:grid-cols-[2fr_3fr]">
         <section className="panel overflow-hidden">
-          <h2 className="flex items-center justify-between px-5 py-4 font-bold">Top matches ({results.length})<span className="text-xs font-normal text-slate-500">Keyword score</span></h2>
+          <h2 className="flex items-center justify-between px-5 py-4 font-bold">Top matches ({results.length})<span className="text-xs font-normal text-slate-500">{actual === "hybrid" ? "RRF score" : actual === "semantic" ? "Cosine similarity" : "Keyword score"}</span></h2>
           {results.map((item, i) => <button key={item.id} aria-pressed={i === selected} onClick={() => select(i)}
             className="flex w-full items-center justify-between gap-3 border-t border-slate-200 px-5 py-4 text-left hover:bg-slate-50 aria-pressed:bg-teal-50 aria-pressed:shadow-[inset_3px_0_0_#0f766e]">
             <span><small>{item.id}</small><span className="block font-semibold">{item.title}</span></span>
-            <span className="rounded-md border border-slate-200 bg-white px-2 py-1 text-xs">{item.score}</span>
+            <span className="rounded-md border border-slate-200 bg-white px-2 py-1 text-xs">{actual === "hybrid" ? item.score.toFixed(5) : actual === "semantic" ? item.score.toFixed(3) : item.score}</span>
           </button>)}
         </section>
         <article className="panel p-7">

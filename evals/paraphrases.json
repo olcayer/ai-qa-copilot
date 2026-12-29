@@ -1,0 +1,11 @@
+{
+  "REQ-001": "What happens after too many incorrect password guesses?",
+  "REQ-002": "How do people start and end authenticated sessions?",
+  "REQ-003": "Can I add, change, disable and bring back a member?",
+  "REQ-004": "How can I handle invites that nobody has accepted yet?",
+  "REQ-005": "Which operations can different access levels perform?",
+  "REQ-006": "Can one team see another team's data?",
+  "REQ-007": "Which mailbox addresses are acceptable?",
+  "REQ-008": "Must both passwords match and be long enough?",
+  "REQ-009": "Can I save last month's statistics in a spreadsheet?"
+}
