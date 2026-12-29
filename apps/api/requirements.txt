@@ -6,3 +6,7 @@ pytest==9.2.0
 httpx==0.29.0
 openai==3.76.1
 httpx2==2.18.4
+redis==8.2.1
+websockets==17.4
+pillow==13.0.0
+anyio==4.16.0

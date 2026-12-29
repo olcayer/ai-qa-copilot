@@ -4,10 +4,14 @@ import psycopg
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
+from .live.routes import router as live_router
 from .routes.catalog import router
+from .routes.coverage import router as coverage_router
 
 app = FastAPI(title="AI QA Copilot")
 app.include_router(router)
+app.include_router(live_router)
+app.include_router(coverage_router)
 
 
 @app.middleware("http")

@@ -1,6 +1,6 @@
-# AI QA Copilot · 29 December 2026
+﻿# AI QA Copilot · 29 December 2026
 
-**Phase 2.1 complete.** Phase 2 used two approved EURI batches. Phase 2.1 reused all 30 stored cases and used one approved batch of 40 synthetic query texts. Interactive usage remains opt-in. See [PROJECT_PLAN.md](PROJECT_PLAN.md) for the roadmap and [README.md](README.md) for first-time installation.
+**Phase 4.1 verified offline.** Phase 4 previously used five approved EURI calls. Phase 4.1 made none. Three approved Phase 3 EURI chat requests completed. Phase 2 used two approved EURI batches. Phase 2.1 reused all 30 stored cases and used one approved batch of 40 synthetic query texts. Interactive usage remains opt-in. See [PROJECT_PLAN.md](PROJECT_PLAN.md) for the roadmap and [README.md](README.md) for first-time installation.
 
 ## Working functionality
 
@@ -8,11 +8,45 @@
 - FastAPI endpoints for requirements, case details, recommendations, liveness and readiness.
 - Docker Compose PostgreSQL with pgvector enabled. A single JSONB snapshot holds nine requirements and 30 cases covering login, user management, permissions and validation. Keyword scoring uses no vectors.
 
+## Phase 4.1 reliability
+
+Replayed [three Phase 4 responses](evals/phase4-vision.json) through the server rules. Four failures with Active and five with Locked both gave Expected behaviour. Five with Active gave Potential defect. False warnings on the two healthy examples dropped from one to zero. These are regression results on the same observations. The revised extraction prompt has not been tested live.
+
+All 63 Pytest tests passed with PostgreSQL and Redis, including 16 visual checks. The targeted Playwright test verified the healthy verdict without a defect label. The production build and TypeScript passed. Added container host overrides and a root Docker ignore file. App images remain future work.
+
+## Phase 4 local verification (historical)
+
+Redis and PostgreSQL are healthy in Docker Compose. Refresh the existing environment once with `.\.venv\Scripts\python.exe -m pip install -r apps/api/requirements.txt` and restart both app servers. New provider switches QA_ENABLE_LIVE and QA_ENABLE_VOICE default to zero. [Preview instructions and protocol](README.md#live-qa-assistant).
+
+- Fixture Pytest passed 40 with seven integration skips. With TEST_POSTGRES=1 and TEST_REDIS=1 all 47 passed. Redis tests use isolated key prefixes. A disconnect test exposed interrupted cleanup. The finalizer now shields key deletion briefly and TTL provides a backstop.
+- All 12 Playwright tests passed, including a local WebSocket connection, fresh consent, simulated permission denial, monitor rejection, explicit confirmation, provider failure, expiry and track cleanup. The dedicated demo defect state loaded correctly. Production build, TypeScript and pip check passed.
+- The local browser session uses a direct socket owned by the dashboard. The demo and backend use an identical allowlisted PNG. Audio is optional and turn-based. EURI support was reviewed in public documentation only. Native picker behavior with a real shared tab, microphone hardware, provider quota, audio quality and vision accuracy have not been verified. No raw media or transcripts are stored by the app. No AWS resources were created.
+
+## Phase 3.1 grounding and quality
+
+Replayed all nine original drafts offline. The API now blocks three potential duplicates, five clarification cases and one conflict. Three further approved EURI chat calls reused cached vectors for Account Lockout, Team Invitations and Email Validation. The latter two were held out from Phase 3 generation. All seven outputs repackaged existing coverage. Five were eligible for human approval. No new tests were approved or saved. See the [comparative review](evals/phase31-review.md) and [raw messages](evals/phase31-live.jsonl). No new embedding calls or database migrations were needed.
+
+Fixture Pytest passed 37 with two database skips. All 39 PostgreSQL tests and eight Playwright tests passed. TypeScript and the production build passed. Automated tests replay saved responses and mock the network.
+
+## Phase 3 live review
+
+Three approved gpt-4.1-mini calls covered REQ-001, REQ-005 and REQ-008 using cached vectors. All nine drafts passed structural validation and all 11 references were in scope. Review found two duplicates, one near duplicate and six drafts needing clarification or revision. No cases were approved or saved. See the [draft review](evals/phase3-live-review.md) and [original responses](evals/phase3-live.jsonl).
+
+## Phase 3 verification
+
+The Test Coverage Analysis panel shows retrieved evidence separately from optional EURI drafts. Phase 3 uses a fixed, read-only tool sequence and a separate human approval endpoint. The existing Docker database now has qa_approved_cases. For a new or upgraded database run `.\.venv\Scripts\python.exe -m apps.api.app.routes.coverage` once. See README for the chat opt-in and usage bounds.
+
+- Production build and TypeScript checks passed. All seven Playwright tests passed, including review, approval and insufficient evidence.
+- Fixture Pytest passed 26 and skipped two database tests. PostgreSQL Pytest passed all 28. The approval test used a temporary table and checked cross-requirement rejection, tampering and duplicate saves.
+- The mocked evaluation verified all 24 source references across eight covered requirements and abstention on REQ-009. Nine invalid response variants were rejected. These checks evaluate application safeguards, not live model quality.
+- Offline retrieval using the local cached EURI vectors found 29 of 30 labeled cases and no unrelated cases across nine requirements. REQ-002 missed TC-007. This includes a curated topic filter and is not a new held-out benchmark.
+- The dashboard is still local and unauthenticated. Proposed gaps, risk judgments and expected results require review. Approved cases are listed separately and do not change the retrieval benchmark. Deployment remains unstarted.
+
 ## Restart from the repository root
 
 Start Docker Desktop and use PowerShell. These commands assume the existing .env, virtual environment and installed npm packages. Skip services that are already running.
 
-**Terminal 1 — database and API**
+**Terminal 1 — database, Redis and API**
 
 ```powershell
 docker compose --env-file .env -f infra/compose.yaml up -d --wait
@@ -33,7 +67,7 @@ npm.cmd --prefix apps/web run dev
 npm.cmd --prefix apps/web run dashboard
 ```
 
-This opens [the dashboard](http://127.0.0.1:3000/) in a temporary Edge profile on Windows. Close that window to end the browser session. Stop the servers with Ctrl+C and use `docker compose --env-file .env -f infra/compose.yaml down` to stop the database.
+This opens [the dashboard](http://127.0.0.1:3000/) in a temporary Edge profile on Windows. Close that window to end the browser session. Stop the servers with Ctrl+C and use `docker compose --env-file .env -f infra/compose.yaml down` to stop the database and Redis.
 
 ## Phase 1 verification (historical)
 
@@ -94,4 +128,4 @@ On tuning data, sweep observed top-five cosine scores rounded to three decimals 
 
 Average over covered queries only. Recall divides hits by relevant count, precision divides hits by five even for short lists, and MRR uses the reciprocal of the first relevant rank or zero for a miss. Unrelated hits count all returned cases across the four negatives. The stricter cutoff removes false hits on this sample at a substantial cost to recall. Hybrid recovers some relevant cases via lexical evidence. Keep keyword as default. More unrelated queries with overlapping vocabulary would strengthen validation.
 
-Fixture Pytest passed 13 with one database skip. PostgreSQL Pytest passed 14 including mock cache reuse, filtering, ranking, metrics and fallback. Production build and all five Playwright tests passed. No Phase 3 work or cloud resources.
+Fixture Pytest passed 13 with one database skip. PostgreSQL Pytest passed 14 including mock cache reuse, filtering, ranking, metrics and fallback. Production build and all five Playwright tests passed. This benchmark predates Phase 3.

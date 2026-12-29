@@ -12,9 +12,10 @@ if (!(Test-Path .env)) { Copy-Item .env.example .env }
 npm.cmd --prefix apps/web ci
 docker compose --env-file .env -f infra/compose.yaml up -d --wait
 .\.venv\Scripts\python.exe -m apps.api.app.catalog.store
+.\.venv\Scripts\python.exe -m apps.api.app.routes.coverage
 ```
 
-The example password is for this disposable local database only. Set any custom password before first startup. PostgreSQL initializes credentials once per volume. Set POSTGRES_PORT in .env if 5433 is occupied. The final command enables pgvector and replaces the demo catalog snapshot with data from `data/synthetic/catalog.json`. Repeat it after changing the fixtures.
+The example password is for this disposable local database only. Set any custom password before first startup. PostgreSQL initializes credentials once per volume. Set POSTGRES_PORT in .env if 5433 is occupied. The catalog command enables pgvector and replaces the demo catalog snapshot with data from `data/synthetic/catalog.json`. Repeat it after changing the fixtures. The last command creates the approved-case table. For an existing Phase 2 database, run only that last command once.
 
 ## Run
 
@@ -91,15 +92,90 @@ To reproduce the comparison offline after caching, run the following command. It
 
 The new cutoff sacrifices recall to suppress unrelated results. Hybrid recovered some misses and led the three current modes. Keyword remains the default. See [PROGRESS.md](PROGRESS.md) for the tuning objective, labels and limitations.
 
+## Test Coverage Analysis
+
+Select a synthetic requirement and choose **Analyse coverage**. This uses the selected requirement, independent of the explorer filter. Expand existing cases to see their stored steps and expected results. Try Account lockout for evidence or Export reports for insufficient context. A disabled provider still allows evidence review.
+
+Chat is off by default. After authorizing live usage, set `QA_ENABLE_CHAT=1` in the ignored root .env alongside EURI_API_KEY and restart FastAPI. The [EURI chat service](https://euron.one/euri/docs) uses `gpt-4.1-mini` through the existing EURI base URL. One analysis can issue one chat request, plus one embedding request only if the synthetic query vector is absent and QA_ENABLE_EURI=1. There are no automatic retries. Neither page load nor approval calls EURI.
+
+The backend runs a fixed sequence of read-only tools in apps/api/app/coverage.py.
+
+1. `search_test_cases` uses Hybrid Search with the existing index and cached requirement vectors when available. A catalog tag mapping narrows evidence to the selected topic. At most five cases qualify. Keyword fallback is labeled.
+2. `get_test_case_details` returns only retrieved IDs, titles, revisions, steps and expected results. Other IDs are rejected.
+3. `analyse_test_coverage` uses this evidence and the requirement as RAG context. The model may return zero to three proposals across positive, negative and boundary categories with steps, proposed result, risk, recommendation and source IDs. The server validates the entire response before displaying drafts. No evidence means no generation. Errors leave retrieved cases visible.
+
+### Phase 3.1 review decisions
+
+A response with no proposals is valid. An empty result does not prove complete coverage. Open **Check cited evidence** to compare proposed steps and outcomes. Unknown citations and malformed payloads invalidate the response.
+
+| Dashboard label | Interpretation | Can approve |
+| --- | --- | --- |
+| Evidence-supported draft | Independent paired regression checks reproduced from two distinct sources | Yes, after review |
+| Potential duplicate | Overlap with a stored test, an approved case for this requirement or another draft in this response | No |
+| Requires clarification | Unverified rule, action, value, outcome or recommendation | No |
+| Unsupported or contradictory suggestion | Conflicting access decisions or timing | No |
+
+Only exact combinations of source titles, steps and outcomes with an independent-check instruction can pass. A single copied test is a duplicate. Pairs explicitly reuse existing checks and do not constitute new coverage. Run each component separately. New free-form scenarios are questions for a reviewer. Resolve the requirement and update the source catalog before regenerating. The API checks the server-held decision and source revisions at approval. Risk and category labels remain model judgments.
+
+The offline matcher compares normalized titles, keyword Jaccard overlap at 0.65 and QA concepts such as revocation and expiry. It uses no additional embedding requests. These heuristics can miss paraphrases. See the [Phase 3.1 evaluation](evals/phase31-review.md) for the nine-draft replay and live held-out review.
+
+Existing behavior is represented only by stored evidence. Drafts are hypotheses. ID checks establish citation membership, not whether a suggestion is correct. Review the source text, proposed behavior, risk and possible duplication. **Approve and save** persists one selected draft. Approved cases reappear under that requirement on reload and remain separate from the original search and evaluation corpus.
+
+| API under /api/v1 | Purpose |
+| --- | --- |
+| GET /requirements/{id}/coverage | List approved cases without generation |
+| POST /requirements/{id}/coverage | Run analysis for a curated ID |
+| POST /recommendations/{draft_id}/accept | Accept only the server-held draft with JSON `{"approved":true,"requirement_id":"REQ-001"}` |
+
+The dashboard sends `X-QA-Review: 1` on both POSTs. Foreign browser origins are blocked. Run a single local API worker. Draft IDs expire after 15 minutes, eviction from the 150-entry buffer or a restart. The approval endpoint rechecks evidence and deduplicates identical saved content. Fixture mode cannot save. This local demo has no user accounts or shared-project authorization.
+
+Run `.\.venv\Scripts\python.exe -m pytest -q apps/api/tests/test_coverage.py` for mocked chat contract, grounding, refusal and validation checks. Enable TEST_POSTGRES as below for approval persistence tests using a temporary table.
+
+## Live QA Assistant
+
+This is a local, turn-based testing lab. [EURI's API documentation](https://euron.one/euri/docs) describes image input through image_url, gpt-4.1-mini vision and streamed chat text. [EURI Transcription](https://euron.one/euri/docs/models/euri-transcription) accepts completed WebM files. [EURI Speech](https://euron.one/euri/docs/models/euri-speech) synthesizes speech. The reviewed documentation did not establish a native bidirectional audio/video session API. The app therefore uses individual HTTP requests to EURI, returning complete results over a local WebSocket. It does not stream live video, listen continuously or provide live captions.
+
+### Phase 4.1 visual decisions
+
+Vision extracts only `attempts` (integer) and `status` (Active or Locked). The server evaluates REQ-001 for a fresh synthetic sequence before timeout. Zero through four failures should show Active and five should show Locked. A match gives **Expected behaviour**. A mismatch gives **Potential defect** and a verification step. Missing, conflicting, ambiguous or out-of-range readings give **Insufficient evidence** and request a clearer image. The demo state identifier and model-generated warnings do not determine the verdict.
+
+After four failures, check valid credentials (TC-002) or choose the boundary question to test the fifth failure (TC-001). After five, verify valid credentials remain blocked (TC-003). A screenshot alone cannot prove backend enforcement. A confidently misread field can still cause a wrong verdict.
+
+Replay the three recorded observations and ambiguity tests offline with `.\.venv\Scripts\python.exe -m pytest -q apps/api/tests/test_visual.py`.
+
+### Docker preparation
+
+Local defaults are unchanged. A future API container on the Compose network can use POSTGRES_HOST=db, POSTGRES_PORT=5432, REDIS_HOST=redis and REDIS_PORT=6379. Set these in the API container only. The current root .env ports are host mappings. For a web image set API_ORIGIN=http://api:8000 at Next.js build time for HTTP rewrites. The browser socket still targets the host loopback port 8000. The root .dockerignore excludes local credentials and build artifacts. Compose currently runs only PostgreSQL and Redis.
+
+### Run the local preview
+
+Use the setup and startup commands above. For an existing Phase 3 checkout, refresh Python dependencies in the existing virtual environment, start Compose and restart FastAPI. No catalog reseed is required. Redis runs on 127.0.0.1:6380 by default. Change REDIS_PORT in the root .env for a port conflict. If Redis is unavailable, live sessions fail closed and the explorer remains independent.
+
+1. In an isolated Chromium profile, open the dashboard at http://127.0.0.1:3000. In **Live QA Assistant**, open **synthetic QA Lab** in its own tab. Choose Four failures, Fifth failure or Simulate defect. The simulated defect shows an active account after five failures.
+2. Return to the dashboard, consent and start a session. Choose **Share demo tab** and select only the QA Lab browser tab. Display capture requires browser permission and Capture Handle support. Windows, monitors, unrelated tabs and unverifiable sources are rejected.
+3. Review the local tab preview and the separate image that would be analysed. The demo uses a fixed 800 by 400 PNG per state. Only the verified state identifier and selected question cross the socket for image analysis. FastAPI recreates the same PNG from the allowlist. The desktop, browser chrome, notifications, arbitrary uploads and raw captured frames cannot be sent through the image operation. Changes outside the synthetic panel cannot be diagnosed.
+4. Live provider calls default to off. After approval and review of provider retention, set QA_ENABLE_LIVE=1 with EURI_API_KEY in the ignored root .env and restart FastAPI. Choose a question and explicitly confirm each image. The assistant separates visible evidence, possible defects and the next check. Compare against TC-001, TC-002 and TC-003. A screenshot cannot establish server behavior. No defect is filed automatically.
+5. Optional voice also requires QA_ENABLE_VOICE=1. In a quiet room, record only a listed English question for up to four seconds. Listen locally, discard or confirm sending the WebM clip. Only a recognized scripted question is selected. Confirm the image separately. **Read next check** requests WAV audio for the last suggested step. Each action uses a separate call. A microphone may pick up bystanders. Do not send clips containing anything else.
+6. Stop sharing to release the screen or discard to stop recording. **Stop session** stops tracks, clears the UI and cancels pending local work. Disconnect, page exit and expiry also stop the session. Starting again requires fresh consent. A request already received by EURI may still consume quota.
+
+### Protocol and limits
+
+The Next.js client connects directly to ws://127.0.0.1:8000/api/v1/live/ws from localhost or 127.0.0.1 on port 3000. Only loopback use is intended. The socket owns a single non-resumable session. Origin checks do not authenticate users. Do not expose these ports to a network.
+
+- Send the text `start` within eight seconds. The server returns `started` with flags, lifetime and allowance. Then send JSON with type `analyse`, `voice` or `speak` and explicit `confirm: true`. Send `{"type":"stop"}` to end. Replies include `working`, `guidance`, `command`, `speech` and `error`. Close codes include 4001 for expiry, 1008 for invalid commands and 1011 for Redis failure.
+- Sessions last five minutes with six provider operations, one in flight, a shared five-second cooldown and a shared 12-operation window lasting ten minutes from the first call. Failed provider attempts consume allowance. No automatic retries. The server limits each operation to 25 seconds, commands to 130,000 characters, WebM clips to 96,000 bytes and vision output to 300 tokens.
+- Redis holds expiring counters only, with disk persistence disabled. Restarting Redis clears counters and invalidates sessions. The app keeps media and transcripts out of logs and storage. Temporary previews, audio and the last response are held in memory. EURI data handling is separate. All external operations remain unverified against a live account.
+
 ## Test and build
 
-Stop any running dev servers with Ctrl+C before building. Keep the seeded database running. Run from the root.
+Stop any running dev servers with Ctrl+C before building. Keep the seeded database and Redis running. Run from the root.
 
 ```powershell
 .\.venv\Scripts\python.exe -m pytest -qs apps/api/tests
 $env:TEST_POSTGRES='1'
+$env:TEST_REDIS='1'
 .\.venv\Scripts\python.exe -m pytest -qs apps/api/tests
-Remove-Item Env:TEST_POSTGRES
+Remove-Item Env:TEST_POSTGRES, Env:TEST_REDIS
 Set-Location apps/web
 npx.cmd playwright install chromium --only-shell
 npm.cmd run build
@@ -117,7 +193,7 @@ The Phase 1 baseline uses `evals/labels.json`. Across eight covered requirements
 
 ## Stop
 
-Stop both application terminals with Ctrl+C. From the root, run the following to stop PostgreSQL while preserving its volume.
+Stop both application terminals with Ctrl+C. From the root, run the following to stop Redis and PostgreSQL while preserving the catalog volume.
 
 ```powershell
 docker compose --env-file .env -f infra/compose.yaml down

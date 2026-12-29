@@ -1,6 +1,6 @@
 # AI QA Copilot
 
-**Status as of 29 December 2026** — Phase 2.1 is complete with EURI and offline evaluation. Later phases remain planned. See [PROGRESS.md](PROGRESS.md) for restart commands, verification results and known issues.
+**Status as of 29 December 2026** — Phase 4 is implemented locally with mocked EURI operations. Live media verification and later phases remain pending. See [PROGRESS.md](PROGRESS.md) for restart commands, verification results and known issues.
 
 EURI is the primary AI provider across the project. Use the OpenAI-compatible SDK only with https://api.euron.one/api/v1/euri and the server-side EURI_API_KEY. Never call the direct OpenAI API. Use euri-embedding at its default 1,024 dimensions for both indexing and retrieval. Verify future capabilities before choosing models.
 
@@ -41,7 +41,7 @@ Next.js web service              FastAPI service
                                   |-- Recommendations -------> EURI embeddings and generation
                                   |-- Agent tools -----------> Authorized catalog and retrieval
                                   |-- Session controls ------> Redis
-                                  +-- Live gateway ----------> Future provider capability review
+                                  +-- Live gateway ----------> EURI vision, transcription and speech
 
 Web and API services --> CloudWatch logs and metrics --> Grafana dashboards
 ```
@@ -53,7 +53,7 @@ Web and API services --> CloudWatch logs and metrics --> Grafana dashboards
 3. **Retrieval** — Authorize the requirement, embed its text and rank current cases within the same project using cosine distance. Begin with exact search for the small corpus. Tune the result count and relevance threshold on labeled examples. Return an explicit no-match state for weak evidence.
 4. **Generation** — Send only selected synthetic context to EURI. Validate structured drafts and check all citations against retrieved IDs. Treat retrieved text as untrusted data. If generation fails, display retrieved cases. If embeddings fail, label the keyword fallback.
 5. **Tools** — Expose read-only search, fetch and coverage functions with typed arguments. Enforce project scope in the service, cap tool calls and elapsed time, and deny arbitrary SQL, shell access and external URLs. Saving a draft requires an explicit user action outside the agent.
-6. **Live** — After consent, FastAPI creates a short-lived session bound to the user and project. Validate origin, identity and session ownership at WebSocket connection. Relay bounded audio chunks and sampled frames to an approved live endpoint, then stream replies back. Limit queues, drop stale frames and stop browser tracks and upstream connections on stop, timeout or disconnect. Require fresh consent to resume.
+6. **Live** A consented socket owns one five-minute synthetic lab session. Restrict browser origin and verify the captured demo tab locally. Submit only confirmed demo state IDs, scripted voice clips or a request to read the last next step. Recreate the demo PNG on the server. Use separate bounded EURI requests with no automatic sampling. Stop capture and cancel work on disconnect or expiry.
 7. **Redis** — Add shared rate counters and expiring session metadata when needed. Keep active media streams in memory on the connected task. PostgreSQL remains authoritative. Fail closed if live session authorization cannot be checked.
 
 ## 3. Proposed folder structure
@@ -94,11 +94,11 @@ Use JSON over HTTPS under `/api/v1` for application routes. Health probes sit ou
 | GET | `/requirements` | List paginated synthetic scenarios | 1 |
 | GET | `/test-cases/{id}` | Read a case and its revision | 1 |
 | POST | `/recommendations` | Accept requirement ID, keyword, semantic or hybrid method, optional query and bounded result count. Return ranked matches, ranking method and later cited drafts | 1–3 |
-| GET | `/requirements/{id}/coverage` | Show linked tests and uncovered criteria | 3 |
-| POST | `/recommendations/{id}/accept` | Save a reviewed draft by draft ID with an idempotency key | 3 |
-| POST | `/live/sessions` | Create an expiring session for an authorized scenario and selected media types | 4 |
-| WSS | `/live/sessions/{id}/stream` | Exchange media, control events, replies and errors | 4 |
-| DELETE | `/live/sessions/{id}` | Revoke the session and end streaming | 4 |
+| GET | `/requirements/{id}/coverage` | List approved AI cases for the selected requirement | 3 |
+| POST | `/requirements/{id}/coverage` | Retrieve bounded evidence and propose reviewable drafts | 3 |
+| POST | `/recommendations/{id}/accept` | Save a reviewed draft using the draft ID and content deduplication | 3 |
+| GET | `/live/demo/{state}` | Render an allowlisted synthetic login image | 4 |
+| WS | `/live/ws` | Local socket with start, analyse, voice, speak and stop commands. No session token in the URL | 4 |
 
 Return a stable error code and request ID. Distinguish invalid input, denied access, throttling and provider outages. Protect cookie-authenticated writes against CSRF. Keep credentials out of URLs. Document WebSocket event types, media formats and size limits before implementing live mode.
 
@@ -109,10 +109,15 @@ Return a stable error code and request ID. Distinguish invalid input, denied acc
 | 1. Local MVP — complete | 30 synthetic tests, nine requirements, PostgreSQL, FastAPI keyword search and Next.js UI | Playwright verified selection, ranked results, details and no matches. Mean Recall@5 was 93.3% on eight covered requirements. |
 | 2. Semantic search (complete) | EURI batch embeddings, versioned pgvector records, exact cosine search, labeled keyword fallback and UI selector | Compare keyword and vector ranking on the same held-out scenarios. Verify revision handling and fallback. Retain the baseline if semantic ranking underperforms. |
 | 2.1. Retrieval optimization (complete) | RRF hybrid search, configurable relevance thresholds and cached evaluation queries | Compare recall, precision, MRR and unrelated hits on separate tuning and held-out queries. |
-| 3. RAG and tools | Cited explanations, draft review, coverage tools and access controls | Reject unknown citations and unauthorized tool calls. Verify only approved drafts persist and retries create no duplicates. |
-| 4. Live assistant | Redis session controls, browser capture, WebSocket relay and provider capability review | Verify consent, interruption, permission denial, disconnect cleanup and session expiry with synthetic media. |
+| 3. RAG and tools (local implementation) | Cited explanations, draft review, coverage tools and access controls | Reject unknown citations and unauthorized tool calls. Verify only approved drafts persist and retries create no duplicates. |
+| 3.1. AI quality and grounding (complete) | Evidence review, duplicate and contradiction warnings, optional drafts and server approval gate | Block the nine historical unresolved drafts and compare with held-out generation. |
+| 4. Live assistant (local implementation) | Redis session controls, capture preview and turn-based EURI vision and voice | Verify consent, interruption, permission denial, disconnect cleanup and session expiry with synthetic media. |
 | 5. AWS staging | Docker builds, infrastructure as code, CI/CD and dashboards | Deploy to staging, pass smoke tests and demonstrate rollback and alert delivery. |
 | 6. Release readiness | Load tests, security review, recovery exercises and operating guide | Meet agreed quality, latency and cost targets, restore a backup successfully and obtain release approval. Keep all QA content synthetic. |
+
+Phase 4 uses documented EURI image analysis, file transcription and speech synthesis. Native bidirectional audio/video support was not established. See [the local protocol and limitations](README.md#live-qa-assistant). No live EURI requests were made for this implementation. The single-user socket design is limited to localhost.
+
+Phase 3 uses a single-project, fixed tool sequence with hybrid retrieval, topic-scoped source lookup and EURI gpt-4.1-mini JSON generation. Only an explicit review endpoint may persist approved proposals. Source membership and schema checks are deterministic. Reviewers must verify the proposed behavior and gap. Authentication and project permissions remain prerequisites for shared access. Further live calls require separate authorization.
 
 Phase 2.1 selected a cosine minimum of 0.689 and a hybrid keyword minimum of 1. Hybrid held-out Recall@5 was 55.4%, Precision@5 was 41.2% and MRR@5 was 0.688 with zero hits on four unrelated queries. The old semantic cutoff retrieved more relevant cases but produced 20 unrelated hits. Keep keyword as default and validate on more topics before generalizing.
 

@@ -1,0 +1,15 @@
+.git
+**/.env*
+**/*.key
+**/*.pem
+**/secrets
+**/.venv
+**/.vscode
+**/__pycache__
+**/.pytest_cache
+**/node_modules
+**/.next
+**/*.tsbuildinfo
+**/test-results
+**/playwright-report
+**/*.log

@@ -15,7 +15,7 @@ def fixture():
 
 
 def connect():
-    return psycopg.connect(host="127.0.0.1", port=os.getenv("POSTGRES_PORT", "5433"),
+    return psycopg.connect(host=os.getenv("POSTGRES_HOST", "127.0.0.1"), port=os.getenv("POSTGRES_PORT", "5433"),
                            dbname="copilot", user="qa", password=os.getenv("POSTGRES_PASSWORD"),
                            connect_timeout=3)
 

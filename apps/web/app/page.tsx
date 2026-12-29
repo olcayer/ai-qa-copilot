@@ -1,5 +1,7 @@
 "use client";
 
+import LiveAssistant from "./live";
+import Coverage from "./coverage";
 import { useEffect, useState } from "react";
 
 type Requirement = { id: string; title: string; description: string; area: string };
@@ -112,6 +114,8 @@ export default function Dashboard() {
           <div className="mt-7 rounded-xl bg-teal-50 p-5 text-teal-950"><h3 className="mb-1 font-bold">Expected result</h3>{detail.expected}</div>
         </article>
       </div>}
+      {current && <Coverage key={id} id={id} title={current.title} />}
+      <LiveAssistant />
     </main>
   </>;
 }

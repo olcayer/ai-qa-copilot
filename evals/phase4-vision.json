@@ -1,0 +1,17 @@
+{
+  "four": {
+    "observation": "The failed sign-in attempts count is 4, but the account status shows as Active without any lockout indication.",
+    "concern": "Possible defect: The account might require lockout after 5 failed attempts, but this state is unclear from the current display.",
+    "next": "Attempt one more failed sign-in and verify if the account locks out as expected."
+  },
+  "five": {
+    "observation": "Failed sign-in attempts show 5 and account status is Locked with 'Sign-in blocked' button visible.",
+    "concern": "No visible defect in lockout after 5 failed attempts; lockout message and status appear consistent.",
+    "next": "Attempt a valid login to verify that sign-in is indeed blocked after 5 failed attempts."
+  },
+  "defect": {
+    "observation": "Failed sign-in attempts count is 5, but account status is still shown as Active.",
+    "concern": "Potential issue with lockout mechanism; account may not be locked after 5 failed attempts.",
+    "next": "Verify if the system locks the account after 5 failed sign-in attempts by attempting another login."
+  }
+}
