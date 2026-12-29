@@ -1,0 +1,150 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: Single private-access synthetic QA lab with a two-hour stop timer
+Parameters:
+  VpcId:
+    Type: AWS::EC2::VPC::Id
+  SubnetId:
+    Type: AWS::EC2::Subnet::Id
+  ImageId:
+    Type: AWS::EC2::Image::Id
+  TransferBucket:
+    Type: String
+    AllowedPattern: 'qa54-transfer-[a-z0-9]+'
+  Digest:
+    Type: String
+    AllowedPattern: '[a-f0-9]{64}'
+Resources:
+  NoIngress:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: QA lab - no inbound rules
+      VpcId: !Ref VpcId
+      SecurityGroupEgress:
+        - IpProtocol: tcp
+          FromPort: 443
+          ToPort: 443
+          CidrIp: 0.0.0.0/0
+  HostRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: {Service: ec2.amazonaws.com}
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore
+      Policies:
+        - PolicyName: ReadOneStagingObject
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: s3:GetObject
+                Resource: !Sub 'arn:aws:s3:::${TransferBucket}/qa.tar'
+                Condition:
+                  StringEquals:
+                    s3:ResourceAccount: !Ref AWS::AccountId
+  Profile:
+    Type: AWS::IAM::InstanceProfile
+    Properties:
+      Roles: [!Ref HostRole]
+  Launch:
+    Type: AWS::EC2::LaunchTemplate
+    Properties:
+      LaunchTemplateData:
+        ImageId: !Ref ImageId
+        InstanceType: t3.small
+        CreditSpecification: {CpuCredits: standard}
+        InstanceInitiatedShutdownBehavior: stop
+        MetadataOptions: {HttpTokens: required, HttpPutResponseHopLimit: 1}
+        IamInstanceProfile: {Name: !Ref Profile}
+        NetworkInterfaces:
+          - DeviceIndex: 0
+            AssociatePublicIpAddress: true
+            DeleteOnTermination: true
+            SubnetId: !Ref SubnetId
+            Groups: [!Ref NoIngress]
+        BlockDeviceMappings:
+          - DeviceName: /dev/xvda
+            Ebs:
+              VolumeType: gp3
+              VolumeSize: 16
+              Encrypted: true
+              DeleteOnTermination: true
+        UserData:
+          Fn::Base64: !Sub |
+            #!/bin/bash
+            set -euo pipefail
+            cat >/etc/systemd/system/qa-stop.service <<'EOF'
+            [Unit]
+            Description=Stop this EBS-backed QA lab
+            [Service]
+            Type=oneshot
+            ExecStart=/usr/bin/systemctl --no-block poweroff
+            EOF
+            cat >/etc/systemd/system/qa-stop.timer <<'EOF'
+            [Unit]
+            Description=Stop two hours after boot
+            [Timer]
+            OnBootSec=2h
+            AccuracySec=1s
+            [Install]
+            WantedBy=timers.target
+            EOF
+            systemctl daemon-reload
+            systemctl enable --now qa-stop.timer
+            systemctl enable --now amazon-ssm-agent
+            dnf install -y docker
+            systemctl enable --now docker
+            install -d -m 700 /opt/qa
+            cd /opt/qa
+            aws s3 cp s3://${TransferBucket}/qa.tar qa.tar --region ${AWS::Region} --only-show-errors
+            echo "${Digest}  qa.tar" | sha256sum -c -
+            tar xf qa.tar
+            install -Dm755 docker-compose /usr/local/lib/docker/cli-plugins/docker-compose
+            docker load -i images.tar
+            (umask 077; printf 'POSTGRES_PASSWORD=%s\n' "$(openssl rand -hex 32)" >.env)
+            docker compose up -d --wait --no-build --pull never db redis
+            docker compose run --rm --no-deps backend python -m apps.api.app.bootstrap
+            {
+              echo "BEGIN;"
+              echo "DELETE FROM qa_catalog WHERE id=1;"
+              for table in qa_catalog qa_embeddings qa_eval_vectors; do
+                echo "COPY $table FROM STDIN WITH CSV;"
+                cat "$table.csv"
+                echo '\.'
+              done
+              echo "COMMIT;"
+            } | docker compose exec -T db psql -U qa -d copilot -v ON_ERROR_STOP=1
+            rm -f qa.tar docker-compose images.tar qa_catalog.csv qa_embeddings.csv qa_eval_vectors.csv
+            cat >/etc/systemd/system/qa.service <<'EOF'
+            [Unit]
+            Description=QA Copilot Compose
+            Requires=docker.service
+            After=docker.service
+            [Service]
+            WorkingDirectory=/opt/qa
+            Type=oneshot
+            RemainAfterExit=yes
+            ExecStart=/usr/bin/docker compose up -d --wait --no-build --pull never
+            ExecStop=/usr/bin/docker compose stop
+            [Install]
+            WantedBy=multi-user.target
+            EOF
+            systemctl daemon-reload
+            systemctl enable --now qa.service
+  Host:
+    Type: AWS::EC2::Instance
+    Properties:
+      LaunchTemplate:
+        LaunchTemplateId: !Ref Launch
+        Version: !GetAtt Launch.LatestVersionNumber
+      Tags:
+        - {Key: Name, Value: qa-copilot-54}
+Outputs:
+  InstanceId:
+    Value: !Ref Host
+  SecurityGroupId:
+    Value: !Ref NoIngress

@@ -2,6 +2,12 @@
 
 **Four-service Docker stack verified locally.** Phase 4 previously used five approved EURI calls. Phase 4.1 made none. Three approved Phase 3 EURI chat requests completed. Phase 2 used two approved EURI batches. Phase 2.1 reused all 30 stored cases and used one approved batch of 40 synthetic query texts. Interactive usage remains opt-in. See [PROJECT_PLAN.md](PROJECT_PLAN.md) for the roadmap and [README.md](README.md) for first-time installation.
 
+## Phase 5.4 AWS lab verified and stopped
+
+Resumed the existing Stockholm stack `qa-copilot-54` on 29 December 2026. EC2 `i-0ed39f09ca35a843b` was stopped on arrival. Restarted it without rebuilding. The frontend, backend, PostgreSQL and Redis were healthy. The synthetic copy contained 30 cases, 30 embeddings, 40 evaluation vectors and zero approved cases. The dashboard, requirements, keyword search and Redis-backed WebSocket start/stop passed through the Session Manager tunnel on port 13001 with live AI disabled.
+
+Verified the two-hour stop timer was enabled and active. Requested an early stop at 20:59:36 UTC and confirmed the instance reached stopped. The encrypted 16 GiB volume `vol-0f03391b5ec54d13c` remains attached. Removed the temporary S3 object and bucket. No EURI calls, new infrastructure or builds on resume. See [restart and cleanup](README.md#phase-54-private-aws-lab).
+
 ## Phase 5.2 GitHub Actions CI
 
 Added [CI](.github/workflows/ci.yml) for pushes and pull requests to main. Local verification passed actionlint, both cached Docker builds, REST and WebSocket smoke checks, 63 Pytest tests and 12 Playwright tests. The hosted runner has not run yet. No EURI calls, image publishing or deployment.

@@ -2,6 +2,42 @@
 
 Explore 30 synthetic cases for login, user management, permissions and validation. This unauthenticated teaching app runs on loopback only. Use synthetic data only. Keyword Search runs without an API key. Semantic Search is optional and sends text to EURI when enabled.
 
+## Phase 5.4 private AWS lab
+
+Verified in eu-north-1 and left stopped. The existing CloudFormation stack `qa-copilot-54` runs the four prebuilt Compose services on one t3.small with Standard CPU credits. Only Session Manager provides access. No inbound ports are open. The synthetic database is on encrypted gp3 volume `vol-0f03391b5ec54d13c`. The temporary S3 transfer bucket was removed. No builds or uploads are required to restart.
+
+Run from Git Bash with an authenticated AWS CLI and the installed Session Manager plugin.
+
+```bash
+export AWS_DEFAULT_REGION=eu-north-1
+export PATH="$HOME/.aws/qa54-tools/bin:$PATH"
+INSTANCE=i-0ed39f09ca35a843b
+aws ec2 start-instances --instance-ids "$INSTANCE"
+aws ec2 wait instance-status-ok --instance-ids "$INSTANCE"
+aws ssm start-session --target "$INSTANCE" --document-name AWS-StartPortForwardingSession --parameters 'portNumber=3001,localPortNumber=13001'
+```
+
+Keep the tunnel open and visit [the private dashboard](http://127.0.0.1:13001). Port 13001 matches the allowed browser origin. In a second terminal run `.venv/Scripts/python.exe infra/aws/smoke.py` to verify the dashboard, REST and WebSocket session without AI calls. If necessary, wait for the SSM agent and qa.service to start before retrying.
+
+Ctrl+C closes only the tunnel. The enabled qa-stop.timer requests a stop two hours after each boot. To stop sooner and confirm the result, run in the same terminal:
+
+```bash
+aws ec2 stop-instances --instance-ids "$INSTANCE"
+aws ec2 wait instance-stopped --instance-ids "$INSTANCE"
+```
+
+The disk costs about $1.34 per 730-hour month while stopped. Running adds about $0.0266 per hour for EC2 and temporary IPv4 before taxes, credits and variable usage.
+
+**Permanent removal only.** Export any needed remote changes first. Stack deletion terminates the host and deletes its only data volume. Local data remains separate.
+
+```bash
+aws cloudformation delete-stack --region eu-north-1 --stack-name qa-copilot-54
+aws cloudformation wait stack-delete-complete --region eu-north-1 --stack-name qa-copilot-54
+aws ec2 describe-volumes --region eu-north-1 --filters Name=volume-id,Values=vol-0f03391b5ec54d13c --query 'Volumes[].VolumeId'
+```
+
+Expect an empty volume list. Check billing after usage posts.
+
 ## Run all four services with Docker Desktop
 
 Use Linux containers and Git Bash from the repository root. On a fresh checkout only, create the root environment file with `test -f .env || cp .env.example .env`. Keep the existing credentials and ports if the database is already initialized. Docker builds install all runtime dependencies. Host Python and Node are optional for this path.

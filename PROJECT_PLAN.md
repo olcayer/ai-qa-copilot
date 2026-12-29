@@ -1,6 +1,6 @@
 # AI QA Copilot
 
-**Status as of 29 December 2026** — Phase 4.1 and local containerization are verified. AWS and deployment automation remain planned. See [PROGRESS.md](PROGRESS.md) for restart commands, verification results and known issues.
+**Status as of 29 December 2026** — Phase 4.1 and local containerization are verified. Phase 5.4 uses a private-access EC2 lab. Managed staging and automated deployment remain planned. See [PROGRESS.md](PROGRESS.md) for restart commands, verification results and known issues.
 
 EURI is the primary AI provider across the project. Use the OpenAI-compatible SDK only with https://api.euron.one/api/v1/euri and the server-side EURI_API_KEY. Never call the direct OpenAI API. Use euri-embedding at its default 1,024 dimensions for both indexing and retrieval. Verify future capabilities before choosing models.
 
@@ -136,7 +136,15 @@ For each phase, record the design choice, a reproducible demo, observed failures
 - **Performance and resilience** measure p95 retrieval latency, time to first spoken reply, concurrent sessions, dropped frames and cost per scenario. Establish budgets from staging measurements before release. Exercise task restarts and provider outages.
 - **CI policy** runs deterministic tests without cloud AI credentials. Run separately approved, budget-limited provider checks using synthetic inputs only. Block releases on failed critical journeys, access-control regressions or unresolved critical findings.
 
-## 7. AWS deployment strategy
+## 7. Phase 5.4 single-host AWS lab
+
+The approved demonstration runs prebuilt amd64 images with Compose on one Stockholm t3.small in Standard CPU credit mode. CloudFormation manages one encrypted 16 GiB gp3 root volume, the instance, launch template, Session Manager role and a security group with no inbound rules. A temporary, automatically assigned public IPv4 address provides outbound HTTPS. Access is through IAM-authorized Session Manager forwarding only. Use a local browser on port 13001. Do not expose the unauthenticated application.
+
+The launch bundle contains the prebuilt images, a checksum-verified Compose binary, adapted Compose configuration and only the validated fixture and matching case and query vectors. Never include local credentials, approvals, media or transcripts. Transfer through a private temporary bucket and remove the object and bucket after verification. Database credentials are generated on the host. EURI is disabled. A systemd timer requests shutdown two hours after each boot and EC2 stops the host. The sole data volume survives stops and is deleted on termination.
+
+This is a disposable single-user lab with no high availability or managed backups. It does not authorize the managed architecture or automated publishing. See README.md for stop, restart and deletion.
+
+## 8. Future managed AWS deployment strategy
 
 1. **Provision reproducibly** using versioned infrastructure as code with separate staging and production environments. Place a public Application Load Balancer in front of private ECS Fargate web and API services. Terminate TLS with ACM and route API and WebSocket paths to FastAPI. Restrict task ingress to the load balancer and control outbound provider access.
 2. **Protect state** using private RDS PostgreSQL with a verified pgvector-compatible engine version and ElastiCache for Redis with encryption in transit and at rest. Restrict database and cache access to authorized workloads. Enable backups, point-in-time recovery and restore drills. Use Secrets Manager and separate least-privilege task and execution roles.
